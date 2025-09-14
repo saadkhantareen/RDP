@@ -1,0 +1,47 @@
+name: macOS Remote Access
+
+on:
+  workflow_dispatch:
+
+jobs:
+  secure-remote:
+    runs-on: macos-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Install Tailscale
+        run: |
+          brew install --cask tailscale
+
+      - name: Authenticate & Connect to Tailscale
+        run: |
+          sudo tailscale up --authkey=${{ secrets.TAILSCALE_AUTH_KEY }} --ssh --hostname=gh-macos-${{ github.run_id }}
+          
+          # Wait for Tailscale IP
+          for i in {1..10}; do
+            ts_ip=$(tailscale ip -4 | head -n 1)
+            if [ -n "$ts_ip" ]; then
+              echo "TAILSCALE_IP=$ts_ip" >> $GITHUB_ENV
+              break
+            fi
+            sleep 5
+          done
+          
+          if [ -z "$ts_ip" ]; then
+            echo "Failed to get Tailscale IP"
+            exit 1
+          fi
+
+      - name: Show Connection Details
+        run: |
+          echo "===================================="
+          echo "✅ Connect via SSH using Tailscale:"
+          echo "ssh runner@$TAILSCALE_IP"
+          echo "===================================="
+
+      - name: Keep Session Alive
+        run: |
+          while true; do
+            echo "[$(date)] macOS session active..."
+            sleep 300
+          done
